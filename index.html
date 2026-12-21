@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><script src="/giochi-junior/ej.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il codice delle luci</title>
+<style>
+html,body{margin:0;height:100%;background:#0B1D4A;overflow:hidden;font-family:"Segoe UI Black","Segoe UI",Arial,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#gioco{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0B1D4A}
+svg{width:100%;height:100%;display:block}
+.riga{cursor:pointer}
+.fermo{cursor:default}
+.boa{cursor:pointer}
+.boa.tutte .corpo{animation:salta 1.1s ease-in-out infinite}
+@keyframes salta{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+#via{cursor:pointer}
+#via.luce .alone{animation:luce 1.6s ease-in-out infinite}
+#via.forte .alone{animation:forte .8s ease-in-out infinite}
+#via.spento{opacity:.4;cursor:default}
+#via.spento .alone{animation:none;opacity:0}
+@keyframes luce{0%,100%{opacity:.25}50%{opacity:.7}}
+@keyframes forte{0%,100%{opacity:.6}50%{opacity:1}}
+.onda{animation:onda 3s ease-in-out infinite alternate}
+@keyframes onda{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+.barca{animation:dondola 3.2s ease-in-out infinite alternate}
+.barca.festa{animation:saltello 1.5s ease-out 1}
+@keyframes saltello{0%{transform:translateY(0)}20%{transform:translateY(-95px) rotate(-5deg)}40%{transform:translateY(0)}60%{transform:translateY(-65px) rotate(4deg)}80%{transform:translateY(0)}90%{transform:translateY(-12px)}100%{transform:translateY(0)}}
+.lampo{animation:lampo .9s ease-out forwards;pointer-events:none}
+@keyframes lampo{from{opacity:.62}to{opacity:0}}
+@keyframes sorge{from{opacity:0}to{opacity:1}}
+.raggio{animation:sorge .5s ease-out}
+.svanisce{animation:sparisci .5s ease-in forwards;pointer-events:none}
+@keyframes sparisci{from{opacity:1}to{opacity:0}}
+.entra{animation:sorge .6s ease-out}
+.boa.nuova .xb{animation:sorge .5s ease-out}
+@keyframes dondola{from{transform:translateY(-8px) rotate(-1deg)}to{transform:translateY(8px) rotate(1deg)}}
+.man-a{animation:manina .45s ease-in-out infinite alternate}
+@keyframes manina{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+.man-b{animation:manina2 .45s ease-in-out infinite alternate}
+@keyframes manina2{from{transform:translateY(-14px)}to{transform:translateY(14px)}}
+.raggio{animation:raggio 1.1s ease-in-out infinite alternate}
+@keyframes raggio{from{opacity:.55}to{opacity:.9}}
+.alo{animation:alo 1.4s ease-in-out infinite alternate}
+@keyframes alo{from{opacity:.35}to{opacity:.65}}
+.stella{animation:stella 2.6s ease-in-out infinite alternate}
+@keyframes stella{from{opacity:.4}to{opacity:1}}
+#home,#stop,#muto{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="gioco"><svg id="s" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet" font-family="Segoe UI Black,Segoe UI,Arial,sans-serif">
+<g id="fondo"></g><g id="din"></g><g id="comandi"></g><g id="tappe"></g><g id="scena" style="display:none"></g><g id="bolla"></g>
+</svg></div>
+<script>
+"use strict";
+// ---------- Il codice delle luci · sistema binario, dai 7 anni · un faro di notte con 4 lampade (8, 4, 2, 1) ----------
+// INTRUSI BUFFI (distrazioni di serie nei giochi nuovi; spente come in Numeri binari, Valerio 19/12/2026: confondono i bambini)
+// INTRUSI-MAX: 2 personaggi, uno ogni 2 livelli
+var K="#14142B";
+var svg=document.getElementById('s');
+function $(i){return document.getElementById(i)}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+var NUM=["zero","uno","due","tre","quattro","cinque","sei","sette","otto","nove","dieci","undici","dodici","tredici","quattordici","quindici","sedici","diciassette","diciotto","diciannove","venti","ventuno","ventidue","ventitré","ventiquattro","venticinque","ventisei","ventisette","ventotto","ventinove","trenta","trentuno"];
+var P4=[8,4,2,1],P5=[16,8,4,2,1];
+var L1=[3,5,6,9,10,7,12,11,13,15],L2=[2,5,9,6,12,11,7,14,13,15],L3=[3,4,9,6,10,12,7,11,14,13],L4=[16,17,18,20,24,19,22,25,29,31];
+var LIV=[
+ {pesi:P4,lista:L1,tipo:'accendi',nome:"Il codice di una zona"},
+ {pesi:P4,lista:L2,tipo:'leggi',nome:"Dal binario al numero"},
+ {pesi:P4,lista:L3,tipo:'scrivi',nome:"Dal numero al codice"},
+ {pesi:P5,lista:L4,tipo:'accendi',nome:"I computer contano così"}
+];
+var st={liv:0,p:0,on:[0,0,0,0],dig:[0,0,0,0],mode:'pronto',tok:0,errs:0,tImpr:0,provate:[],segno:null,beam:false,agg:null,somma:null,frec:null};
+var muto=false,suonoOn=true;
+function parl(t){return t.replace(/\+/g,' più ').replace(/=/g,' fa ').replace(/\d+/g,function(m){return NUM[+m]})}
+function cfg(){return LIV[st.liv]}
+function bersaglio(){return cfg().lista[st.p]}
+function quantiPesi(){return cfg().pesi.length}
+function valore(a){var p=cfg().pesi,t=0;for(var i=0;i<p.length;i++)if(a[i])t+=p[i];return t}
+function bitsDi(n,p){var a=[];for(var i=0;i<p.length;i++){if(n>=p[i]){a.push(1);n-=p[i]}else a.push(0)}return a}
+function partiDi(n,p){var a=[];for(var i=0;i<p.length;i++){if(n>=p[i]){a.push(p[i]);n-=p[i]}}return a}
+// ---------- frasi (tutte dette a voce: Einstein = narratore, la guida = Giulia) ----------
+var EIN=[];
+function E(t){if(EIN.indexOf(t)<0)EIN.push(t);return t}
+var SP_TUT=[
+ E("Benvenuto al faro! Le luci guidano le barche di notte."),
+ E("Ogni lampada può essere spenta o accesa."),
+ E("Spenta è zero. Accesa è uno."),
+ E("Con zero e uno si scrivono i numeri."),
+ E("Ogni lampada vale un numero: otto, quattro, due, uno."),
+ E("La bandiera dice il numero. Le lampade lo devono fare."),
+ E("La barca aspetta la zona due."),
+ E("Accendo la lampada due: fa due. La luce arriva alla barca!"),
+ E("Ora la zona sei."),
+ E("Accendo quattro e due."),
+ E("Quattro più due fa sei. Le lampade accese si sommano."),
+ E("Tocca a te. Accendi le lampade per la zona tre.")
+];
+var SP_SBAGLIATO="Hai sbagliato.";
+var SP_BRAVO="Bravo! Hai fatto bene.";
+var SP_VIA="Poi premi VIA.";
+var SP_SCEGLI="Tocca la boa con il numero giusto.";
+function spServono(n){var pp=partiDi(n,cfg().pesi);return pp.length<2?"Per fare "+n+" serve solo il "+pp[0]+".":"Per fare "+n+" servono "+pp.join(' + ')+"."}
+function spLampade(n){var pp=partiDi(n,cfg().pesi);return "Le lampade accese valgono "+pp.join(' + ')+": fa "+n+"."}
+function spConsegna(n){return cfg().tipo==='scrivi'?"Scrivi il codice per la zona "+n+". Poi premi VIA.":"Accendi le lampade per la zona "+n+"."}
+var LEZ=[
+ E("Ogni lampada accesa vale un numero. Sommale e trovi la zona."),
+ E("Somma i numeri delle lampade accese."),
+ E("Per scrivere un numero accendi le lampade giuste."),
+ E("Il computer usa zero e uno. Più lampade, più numeri.")
+];
+var DEMO3=[
+ E("Adesso al contrario. Ti dico il numero, tu scrivi il codice."),
+ E("Per fare cinque servono quattro e uno."),
+ E("Sotto il quattro e sotto l'uno scrivo uno. Il resto è zero."),
+ E("Il codice di cinque è zero uno zero uno."),
+ E("Ora tocca a te.")
+];
+var SC4=[
+ E("Il computer non conosce i numeri come noi."),
+ E("Conosce solo due cose: luce spenta, zero. Luce accesa, uno."),
+ E("Ma i numeri crescono! Con quattro lampade arriviamo a quindici."),
+ E("Aggiungo una quinta lampada: vale sedici."),
+ E("Con cinque lampade il computer arriva a trentuno. Tocca a te!")
+];
+var FINEFR=[E("Tutte le lampade accese! Sai leggere il codice dei computer.")];
+window.__frasi=function(){var o=[],v={};function a(t,s){if(!v[t]){v[t]=1;o.push([s,t])}}
+ EIN.forEach(function(t){a(t,'e')});
+ a(SP_SBAGLIATO,'g');a(SP_BRAVO,'g');a(SP_VIA,'g');a(SP_SCEGLI,'g');
+ var sv=st.liv;
+ for(var l=0;l<4;l++){st.liv=l;LIV[l].lista.forEach(function(n){var t=LIV[l].tipo;
+   if(t==='leggi'){a(spLampade(n),'g')}else{a(spConsegna(n),'g');a(spServono(n),'g')}})}
+ st.liv=sv;return o};
+window.__spTutti=function(){return window.__frasi().map(function(x){return x[1]})};
+// ---------- disegno ----------
+function st_(w){w=w||6;return 'stroke="'+K+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round"'}
+function R(x,y,w,h,f,rx,w_){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(rx||0)+'" fill="'+f+'" '+st_(w_===undefined?6:w_)+'/>'}
+function RS(x,y,w,h,f,rx,w_,d){d=d||10;return '<rect x="'+(x+d)+'" y="'+(y+d)+'" width="'+w+'" height="'+h+'" rx="'+(rx||0)+'" fill="'+K+'"/>'+R(x,y,w,h,f,rx,w_)}
+function C(x,y,r,f,w){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" '+(w===0?'':st_(w===undefined?6:w))+'/>'}
+function P(pts,f,w){return '<polygon points="'+pts.map(function(p){return p[0]+','+p[1]}).join(' ')+'" fill="'+f+'" '+(w===0?'':st_(w===undefined?6:w))+'/>'}
+function T(x,y,s,size,f,anchor,o){return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="900" fill="'+f+'" text-anchor="'+(anchor||'middle')+'"'+(o?' paint-order="stroke" stroke="'+K+'" stroke-width="'+o+'" stroke-linejoin="round"':'')+'>'+s+'</text>'}
+function sfondo(n){
+  var s='<defs><linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#363D52"/><stop offset="1" stop-color="#525A70"/></linearGradient></defs>'+
+   '<rect x="-100" y="-100" width="2120" height="1280" fill="url(#cielo)"/>';
+  for(var i=0;i<16;i++){var x=(i*173+60)%1900,y=(i*97+40)%520;s+='<g class="stella" style="animation-delay:'+(i%7)*.3+'s">'+P([[x,y-12],[x+3,y-3],[x+12,y],[x+3,y+3],[x,y+12],[x-3,y+3],[x-12,y],[x-3,y-3]],"#9AA3BC",0)+'</g>'}
+  s+=C(1700,250,90,"#E2DCC0",0)+C(1672,226,18,"#BDB79C",0)+C(1730,290,12,"#BDB79C",0);
+  s+='<rect x="-100" y="760" width="2120" height="400" fill="#3A4A66"/>';
+  s+='<g class="onda" style="animation-duration:'+(3+(n||0))+'s"><path d="M-60,780 q60,-34 120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0" fill="none" stroke="#52658A" stroke-width="10" stroke-linecap="round"/></g>';
+  s+='<g class="onda" style="animation-duration:4.4s"><path d="M-30,900 q60,-34 120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0 t120,0" fill="none" stroke="#4A5C7D" stroke-width="10" stroke-linecap="round"/></g>';
+  return s}
+function torre(){
+  var s=P([[170,240],[470,240],[560,1010],[60,1010]],"#F4F5E4",8);
+  s+=P([[170,240],[470,240],[478,320],[162,320]],"#E8222B",8)+P([[75,870],[545,870],[560,1010],[60,1010]],"#E8222B",8);
+  s+=R(190,150,260,90,"#FFF6B0",10,8)+R(200,240,240,22,"#2C2C2C",6,6)+P([[185,150],[455,150],[320,60]],"#E8222B",8)+C(320,55,16,"#FFD500",6);
+  return s}
+function lampeY(){var n=quantiPesi();return n===4?[400,540,680,820]:[390,495,600,705,810]}
+function frecciaG(x,y,dir){ // freccia gialla animata sulla cosa da toccare
+  var pts={left:'0,0 70,-34 70,-14 130,-14 130,14 70,14 70,34',right:'0,0 -70,-34 -70,-14 -130,-14 -130,14 -70,14 -70,34',down:'0,0 -34,-70 -14,-70 -14,-130 14,-130 14,-70 34,-70'}[dir];
+  return '<g class="'+(dir==='down'?'man-b':'man-a')+'"><g transform="translate('+x+','+y+')"><polygon points="'+pts+'" fill="#FFD500" '+st_(8)+'/></g></g>'}
+function lampe(){
+  var ys=lampeY(),p=cfg().pesi,tipo=cfg().tipo,s='',r=quantiPesi()===4?52:44;
+  for(var i=0;i<p.length;i++){
+    var y=ys[i],acc=tipo==='scrivi'?(st.beam?st.on[i]:0):st.on[i],dig=tipo==='scrivi'?st.dig[i]:st.on[i];
+    var cl=((tipo==='leggi'||st.mode!=='gioca')?'fermo':'riga')+(entraLampe?' entra':'');
+    s+='<g class="'+cl+'" data-k="'+i+'">';
+    if(acc)s+='<circle class="alo" cx="320" cy="'+y+'" r="'+(r+34)+'" fill="#FFD500" opacity=".5"/>';
+    s+=T(188,y+22,p[i],62,K,"middle")+C(320,y,r,acc?"#FFD500":"#C9CFE0",8);
+    if(acc){for(var q=0;q<8;q++){var a=q*Math.PI/4;s+='<line x1="'+(320+(r+8)*Math.cos(a))+'" y1="'+(y+(r+8)*Math.sin(a))+'" x2="'+(320+(r+26)*Math.cos(a))+'" y2="'+(y+(r+26)*Math.sin(a))+'" stroke="#FFD500" stroke-width="9" stroke-linecap="round"/>'}}
+    else if(tipo==='scrivi')s+='<circle cx="320" cy="'+y+'" r="'+(r+10)+'" fill="none" stroke="#6E7C6D" stroke-width="6" stroke-dasharray="12 10"/>';
+    s+=RS(408,y-30,66,60,dig?"#2BB24C":"#fff",14,6,6)+T(441,y+20,dig,52,dig?"#fff":K,"middle");
+    s+='<rect x="120" y="'+(y-62)+'" width="400" height="124" fill="transparent"/></g>';
+  }
+  return s}
+function barca(num,x,y){
+  return '<g class="barca'+(st.festa?' festa':'')+'" style="transform-origin:'+x+'px '+y+'px"><g transform="translate('+x+','+y+')">'+
+   P([[-250,0],[250,0],[190,100],[-190,100]],"#B5412C",8)+R(-250,-14,500,26,"#F4F5E4",10,8)+
+   R(-8,-450,16,450,"#6E4B2A",4,6)+P([[16,-310],[200,-40],[16,-40]],"#F4F5E4",8)+
+   RS(8,-440,170,110,"#fff",18,7,8)+T(93,-352,num,num==='?'?96:84,'#E8222B',"middle")+
+   '</g></g>'}
+function boe(){
+  var s='',ops=st.opz||[],x0=[700,1000,1300,1600];
+  for(var i=0;i<ops.length;i++){var x=x0[i],y=962,gia=st.provate.indexOf(i)>=0,ok=st.segno&&st.segno.ok===i,tutte=!gia&&st.tutte;
+    s+='<g class="boa'+(tutte?' tutte':'')+(gia?' gia':'')+(gia&&st.boaNuova===i?' nuova':'')+'" data-b="'+i+'" style="'+(gia?'opacity:.7;cursor:default':'')+'"><g class="corpo">'+
+     (ok?'<circle cx="'+x+'" cy="'+y+'" r="96" fill="none" stroke="#2BB24C" stroke-width="14"/>':'')+
+     C(x,y,76,"#fff",8)+'<path d="M'+(x-76)+','+y+' a76,76 0 0 1 152,0 z" fill="#E8222B" '+st_(8)+'/>'+T(x,y+60,ops[i],78,K,"middle")+
+     (gia?'<path class="xb" d="M'+(x-60)+','+(y-60)+' L'+(x+60)+','+(y+60)+' M'+(x+60)+','+(y-60)+' L'+(x-60)+','+(y+60)+'" stroke="#E8222B" stroke-width="24" stroke-linecap="round"/>':'')+
+     '</g><circle cx="'+x+'" cy="'+y+'" r="100" fill="transparent"/></g>'}
+  return s}
+function raggio(){
+  if(!st.beam)return '';
+  return '<g class="raggio">'+P([[320,205],[1250,330],[1250,440]],"#FFE45C",0).replace('<polygon','<polygon opacity=".95"')+'</g>'}
+function sommaScritta(){
+  if(!st.somma)return '';
+  var c=st.somma.ok?"#2BB24C":"#E8222B";
+  return RS(640,470,560,92,"#fff",22,7,8)+T(910,540,st.somma.t,st.somma.t.length>16?38:48,c,"middle")+(st.somma.ok?'':'<path d="M1090,478 L1170,550 M1170,478 L1090,550" stroke="#E8222B" stroke-width="14" stroke-linecap="round"/>')}
+function viaBtn(){
+  return '<g id="via" class="'+(st.viaCl||'spento')+'">'+
+    '<g class="alone"><rect x="1426" y="926" width="448" height="128" rx="40" fill="#FFD500" stroke="#FFD500" stroke-width="22"/></g>'+
+    RS(1440,938,420,104,"#E8222B",36,8,12)+'<text x="1650" y="1016" font-size="80" font-weight="900" fill="#fff" text-anchor="middle" paint-order="stroke" stroke="'+K+'" stroke-width="12" stroke-linejoin="round">VIA!</text>'+
+    '<rect x="1426" y="926" width="448" height="128" fill="transparent"/></g>'}
+function comandi(){
+  var s='<g id="home">'+C(60,80,36,"#FFC300",8)+'<path d="M42 82L60 64L78 82M47 78V98H73V78M56 98V88H64V98" fill="none" stroke="#2C2C2C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="80" r="44" fill="transparent"/></g>';
+  s+='<g id="muto">'+C(150,80,36,suonoOn?"#FFC300":"#d8d8d8",8)+'<path d="M136 70H144L156 60V100L144 90H136Z" fill="#2C2C2C"/>'+(suonoOn?'<path d="M162 68Q172 80 162 92M169 61Q187 80 169 99" fill="none" stroke="#2C2C2C" stroke-width="5" stroke-linecap="round"/>':'<path d="M162 66L186 94M186 66L162 94" stroke="#E8222B" stroke-width="7" stroke-linecap="round"/>')+'<circle cx="150" cy="80" r="44" fill="transparent"/></g>';
+  s+='<g id="stop">'+C(240,80,36,"#E8222B",8)+T(240,90,"STOP",22,"#fff","middle",5)+'<circle cx="240" cy="80" r="44" fill="transparent"/></g>';
+  return s}
+function aggiornaTappe(){
+  var s='';
+  for(var i=0;i<10;i++){var f=i<st.p?"#2BB24C":(i===st.p?"#FFD500":"#fff");s+=R(1000+i*52,26,44,44,f,9,i===st.p?9:5)}
+  for(var l=0;l<4;l++){var f2=l<st.liv?"#2BB24C":(l===st.liv?"#FFD500":"#fff");s+=R(420+l*64,26,54,54,f2,10,l===st.liv?9:5)+T(447+l*64,68,l+1,34,l<st.liv?"#fff":K,"middle",l<st.liv?6:0)}
+  s+=T(1620,66,(Math.min(st.p+1,10))+" / 10",38,"#fff","start",8);
+  $('tappe').innerHTML=s}
+var hadBeam=null,entraLampe=false;
+function disegna(){
+  var tipo=cfg().tipo,num=tipo==='leggi'?'?':bersaglio();
+  var rg=raggio(),sm=sommaScritta(),ghost='';
+  if(!rg&&!sm&&hadBeam)ghost='<g class="svanisce">'+hadBeam.replace('class="raggio"','class="rg0"')+'</g>';
+  hadBeam=(rg||sm)?rg+sm:null;
+  var s=torre()+lampe()+ghost+rg+barca(st.q4?'?':num,1250,770);
+  if(tipo==='leggi')s+=boe();
+  s+=sm;
+  if(st.festa)s+='<rect class="lampo" x="0" y="0" width="1920" height="1080" fill="#FFFFFF"/>';
+  if(st.frec)s+=st.frec;
+  $('din').innerHTML=s;
+  if(tipo!=='leggi'&&st.mode!=='intro'){$('comandi').innerHTML=comandi()+viaBtn()}else $('comandi').innerHTML=comandi();
+  entraLampe=false;st.boaNuova=-1;aggiornaTappe();bind()}
+function bind(){
+  [].forEach.call(svg.querySelectorAll('.riga'),function(g){g.onclick=function(){tocca(+g.getAttribute('data-k'))}});
+  [].forEach.call(svg.querySelectorAll('.boa'),function(g){g.onclick=function(){scegli(+g.getAttribute('data-b'))}});
+  var v=$('via');if(v)v.onclick=viaPremuto;
+  $('home').onclick=vaiHome;$('muto').onclick=commutaSuono;$('stop').onclick=stop}
+function vaiHome(){try{ej&&0}catch(e){}location.href='/giochi-junior/'}
+// ---------- audio (WebAudio sbloccato dal primo tocco) ----------
+var AC=null,bufs={},musicaSrc=null,musicaOn=false,voceSrc=null,guidaFine=Promise.resolve();
+function ac(){if(!AC){var C_=window.AudioContext||window.webkitAudioContext;AC=new C_()}if(AC.state==='suspended')AC.resume();return AC}
+function carica(u){if(!bufs[u])bufs[u]=fetch(u).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){return new Promise(function(ok,ko){ac().decodeAudioData(b,ok,ko)})}).catch(function(){return null});return bufs[u]}
+function suona(u,vol,loop){return carica(u).then(function(b){if(!b||!suonoOn)return null;var s=ac().createBufferSource(),g=ac().createGain();s.buffer=b;s.loop=!!loop;g.gain.value=vol||.5;s.connect(g);g.connect(ac().destination);s.start();return {s:s,g:g,fine:new Promise(function(r){s.onended=r})}}).catch(function(){return null})}
+function sfx(k,v){suona('audio/sfx/'+k+'.mp3',v||.5)}
+function fermaVoce(){if(voceSrc){try{voceSrc.s.onended=null;voceSrc.s.stop()}catch(e){}voceSrc=null}}
+function dici(t){
+  fermaVoce();guidaFine=sleep(1500);if(!suonoOn)return guidaFine;
+  var f=VOCE[t];if(!f)return guidaFine;
+  guidaFine=new Promise(function(res){suona('voci/'+f,.9).then(function(h){if(!h){res();return}voceSrc=h;if(musicaSrc)musicaSrc.g.gain.value=.03;h.fine.then(function(){if(musicaSrc)musicaSrc.g.gain.value=.08;res()});setTimeout(res,12000)}).catch(res)});
+  return guidaFine}
+function avviaMusica(){if(!suonoOn||musicaSrc)return;suona('audio/musica-faro.mp3',.08,true).then(function(h){if(h)musicaSrc=h})}
+function commutaSuono(){suonoOn=!suonoOn;if(!suonoOn){fermaVoce();if(musicaSrc){try{musicaSrc.s.stop()}catch(e){}musicaSrc=null}}else avviaMusica();$('comandi').innerHTML=comandi()+($('via')&&0?'':'')+(cfg().tipo!=='leggi'&&st.mode!=='intro'?viaBtn():'');bind()}
+document.addEventListener('pointerdown',function(){ac();avviaMusica()});
+document.addEventListener('keydown',function(){ac();avviaMusica()});
+document.addEventListener('visibilitychange',function(){if(AC){if(document.hidden)AC.suspend();else AC.resume()}});
+// ---------- fumetto ----------
+function misura(r,size){var e=document.createElementNS('http://www.w3.org/2000/svg','text');e.setAttribute('font-size',size);e.setAttribute('font-weight','900');e.textContent=r;svg.appendChild(e);var w=e.getComputedTextLength();e.remove();return w}
+function setBolla(t){
+  dici(t);var maxW=800,size,righe,tent=[46,40,36,32,28];t=t.replace(/zona (\d+)/,'zona\u00A0$1');
+  function spezza(sz){var pa=t.split(' '),o=[],cur='';pa.forEach(function(p){var pr=(cur+' '+p).trim();if(cur&&misura(pr,sz)>maxW){o.push(cur);cur=p}else cur=pr});if(cur)o.push(cur);return o}
+  for(var i=0;i<tent.length;i++){size=tent[i];righe=spezza(size);if(righe.length<=2)break}
+  var h=Math.max(100,righe.length*size*1.2+34),y0=104,x0=640,w=880,lh=size*1.2,ty=y0+h/2-(righe.length-1)*lh/2+size*.34;
+  $('bolla').innerHTML='<rect x="'+(x0+8)+'" y="'+(y0+8)+'" width="'+w+'" height="'+h+'" rx="26" fill="'+K+'"/><rect x="'+x0+'" y="'+y0+'" width="'+w+'" height="'+h+'" rx="26" fill="#fff" '+st_(6)+'/>'+
+   '<text x="'+(x0+w/2)+'" y="'+ty+'" font-size="'+size+'" font-weight="900" fill="'+K+'" text-anchor="middle">'+righe.map(function(r,i){return '<tspan x="'+(x0+w/2)+'" dy="'+(i?lh:0)+'">'+r+'</tspan>'}).join('')+'</text>'}
+async function dica(t,tk){setBolla(t);await guidaFine;if(tk!==undefined&&tk!==st.tok)return false;await sleep(250);return tk===undefined||tk===st.tok}
+async function dettoSbagliato(tk,k){setBolla(SP_SBAGLIATO);sfx('boing',.4);await guidaFine;if(tk!==st.tok)return;await sleep(300)}
+async function dettoBravo(tk){setBolla(SP_BRAVO);sfx('ok',.5);await guidaFine;if(tk!==st.tok)return;await sleep(300)}
+// ---------- gioco ----------
+function viaStato(c){st.viaCl=c;st.tImpr=0;var v=$('via');if(v)v.setAttribute('class',c)}
+function aggiornaVia(){var c=cfg().tipo==='scrivi'?st.dig:st.on,qualcuna=c.some(function(x){return x});viaStato(st.mode==='gioca'&&qualcuna?'luce':'spento')}
+function tocca(k){
+  if(st.mode!=='gioca'||cfg().tipo==='leggi')return;sfx('click',.45);
+  if(cfg().tipo==='scrivi')st.dig[k]=1-st.dig[k];else st.on[k]=1-st.on[k];
+  st.segno=null;st.somma=null;st.frec=null;st.agg=null;
+  if(st.tutVia&&valore(st.on)===bersaglio()){st.tutVia=false;st.frec=frecciaG(1650,925,'down');setBolla(SP_VIA)}
+  disegna();aggiornaVia();
+  if(cfg().tipo!=='scrivi'&&cfg().tipo!=='leggi'){var tt=valore(st.on);}}
+async function nuovoProblema(){
+  var tk=++st.tok,c=cfg();
+  st.on=c.pesi.map(function(){return 0});st.dig=c.pesi.map(function(){return 0});st.errs=0;st.festa=false;st.provate=[];st.segno=null;st.somma=null;st.beam=false;st.frec=null;st.tutte=false;
+  var n=bersaglio();
+  if(c.tipo==='leggi'){st.on=bitsDi(n,c.pesi);st.opz=opzioni(n);st.mode='gioca';disegna();setBolla(SP_SCEGLI);try{localStorage.setItem('luci-liv',String(st.liv))}catch(e){}return}
+  st.mode='gioca';disegna();viaStato('spento');setBolla(spConsegna(n));
+  try{localStorage.setItem('luci-liv',String(st.liv));localStorage.setItem('luci-punto',String(st.liv*10+st.p))}catch(e){}
+}
+function opzioni(n){var c=[n],ca=[n+1,n-1,(n^15),((n&1)<<3)|((n&2)<<1)|((n&4)>>1)|((n&8)>>3),n+2,n-2,n+4];ca.forEach(function(x){if(x>=0&&x<=15&&c.indexOf(x)<0&&c.length<4)c.push(x)});
+  var o=c.slice(0,4);var r=(n*7+st.p)%4;o.sort(function(a,b){return a-b});var g=o.indexOf(n);var t=o[g];o.splice(g,1);o.splice(r,0,t);return o}
+async function viaPremuto(){
+  if(st.mode!=='gioca'||st.viaCl==='spento')return;
+  var tk=st.tok,c=cfg(),n=bersaglio(),arr=c.tipo==='scrivi'?st.dig:st.on,v=valore(arr);
+  st.mode='verifica';viaStato('fermo');st.frec=null;
+  if(c.tipo==='scrivi'){st.on=st.dig.slice();}
+  var t=partiDi(v,c.pesi).join(' + ');t=(t||'0')+' = '+v;
+  if(v===n){
+    st.beam=true;st.festa=true;st.somma={t:t,ok:true};disegna();sfx('lampada',.5);sfx('mega',.45);await sleep(350);if(tk!==st.tok)return;
+    await dettoBravo(tk);if(tk!==st.tok)return;
+    await avanti(tk);
+  }else{
+    st.errs++;await dettoSbagliato(tk);if(tk!==st.tok)return;
+    st.somma={t:t,ok:false};
+    if(c.tipo==='scrivi'){var giuste=bitsDi(n,c.pesi);st.segno={giuste:giuste};st.on=[0,0,0,0]}
+    disegna();
+    await dica(spServono(n),tk);if(tk!==st.tok)return;
+    st.on=c.pesi.map(function(){return 0});st.dig=st.on.slice();st.somma=null;st.mode='gioca';
+    {var g=bitsDi(n,c.pesi);st.frec=g.map(function(b,i){return b?frecciaG(560,lampeY()[i],'left'):''}).join('')}
+    disegna();aggiornaVia();
+    setBolla(spConsegna(n));
+  }
+}
+async function scegli(i){
+  if(st.mode!=='gioca'||cfg().tipo!=='leggi'||st.provate.indexOf(i)>=0)return;
+  var tk=st.tok,n=bersaglio(),c=cfg();st.mode='verifica';st.tutte=false;sfx('click',.45);
+  if(st.opz[i]===n){st.segno={ok:i};st.beam=true;st.festa=true;disegna();sfx('lampada',.5);sfx('mega',.45);await sleep(350);if(tk!==st.tok)return;await dettoBravo(tk);if(tk!==st.tok)return;await avanti(tk);return}
+  st.errs++;st.provate.push(i);st.segno=null;st.boaNuova=i;disegna();await dettoSbagliato(tk);if(tk!==st.tok)return;
+  st.segno=null;disegna();
+  await dica(spLampade(n),tk);if(tk!==st.tok)return;
+  st.mode='gioca';disegna();setBolla(SP_SCEGLI)}
+async function avanti(tk){
+  st.p++;st.mode='pronto';
+  if(st.p>=10){await fineLivello(tk);return}
+  await nuovoProblema()}
+async function fineLivello(tk){
+  var l=st.liv;st.mode='lezione';st.beam=false;st.somma=null;
+  // spiegazione di fine livello: cosa è successo e perché, detta a voce da Einstein
+  var g=$('scena');g.style.display='';
+  var ps=cfg().pesi,bit=(l===3?[1,0,1,1,0]:[1,0,0,1]),x0=l===3?390:500,dx=l===3?130:150,es=ps.map(function(p,i){return C(x0+i*dx,540,52,bit[i]?"#FFD500":"#C9CFE0",8)+T(x0+i*dx,552,p,50,K,"middle")+T(x0+i*dx,690,bit[i],70,bit[i]?"#2BB24C":"#6E7C6D","middle")}).join('');
+  g.innerHTML='<rect x="-100" y="-100" width="2120" height="1280" fill="#0B1D4A" opacity=".94"/>'+RS(280,320,1360,430,"#fff",40,10,14)+es+
+    T(1330,560,l===3?"1 0 1 1 0":"1 0 0 1",80,"#1E74D6","middle")+T(1330,650,l===3?"= 16 + 4 + 2 = 22":"= 8 + 1 = 9",56,"#2BB24C","middle");
+  setBolla(LEZ[l]);await guidaFine;if(tk!==st.tok)return;await sleep(500);
+  g.insertAdjacentHTML('beforeend',vaiBtn("AVANTI"));
+  await new Promise(function(r){st.vai=r});if(tk!==st.tok)return;
+  g.style.display='none';g.innerHTML='';
+  if(l>=3){await finale(tk);return}
+  await caricaLivello(l+1)}
+function vaiBtn(testo){return '<g id="vai" style="cursor:pointer"><rect x="1000" y="800" width="640" height="188" rx="44" fill="#FFD500" stroke="#FFD500" stroke-width="24" opacity=".9"/><g class="man-a"><polygon points="860,894 940,860 940,878 1000,878 1000,910 940,910 940,928" fill="#FFD500" stroke="#14142B" stroke-width="8" stroke-linejoin="round"/></g>'+RS(1020,820,600,148,"#E8222B",40,8,12)+'<text x="1320" y="920" font-size="84" font-weight="900" fill="#fff" text-anchor="middle" paint-order="stroke" stroke="#14142B" stroke-width="12" stroke-linejoin="round">'+testo+'</text><rect x="1000" y="800" width="640" height="188" fill="transparent"/></g>'}
+document.addEventListener('click',function(e){var v=e.target&&e.target.closest&&e.target.closest('#vai');if(v&&st.vai){var f=st.vai;st.vai=null;f()}});
+function premioFinale(){try{localStorage.setItem('luci-finita','1')}catch(e){}}
+async function finale(tk){
+  st.mode='finito';st.p=10;aggiornaTappe();st.on=cfg().pesi.map(function(){return 1});st.beam=true;st.somma=null;st.frec=null;disegna();
+  var g=$('scena');g.style.display='';
+  g.innerHTML='<rect x="-100" y="-100" width="2120" height="1280" fill="#0B1D4A" opacity=".9"/>'+RS(360,320,1200,360,"#fff",40,10,14)+T(960,470,"TUTTE LE LAMPADE",96,"#E8222B","middle")+T(960,590,"ACCESE!",110,"#FFD500","middle",14);
+  sfx('fine',.6);await dica(FINEFR[0],tk);if(tk!==st.tok)return;
+  premioFinale()}
+window.PREMIAZIONE=function(b,base){
+  var v=document.createElement('div');v.id='premio';
+  v.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(17,17,17,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;font:900 4.4vh "Segoe UI Black","Segoe UI",sans-serif;color:#fff;text-align:center';
+  v.innerHTML='<div style="font-size:5.5vh;paint-order:stroke;-webkit-text-stroke:.9vh #111">HAI VINTO IL BADGE!</div><div style="color:#FFD500;font-size:5vh;-webkit-text-stroke:.7vh #111;paint-order:stroke">'+b[1]+'</div><div style="width:min(620px,86vw);border:1vh solid #FFD500;border-radius:3vh;overflow:hidden;box-shadow:1.4vh 1.4vh 0 #E8222B;transform:rotate(-3deg)">'+b[2].replace('<svg ','<svg style="display:block;width:100%;height:auto" ')+'</div>';
+  v.onclick=function(){v.remove()};document.body.appendChild(v);return true};
+// ---------- scene: tutorial del livello 1 (una volta sola), dimostrazione del livello 3, scenetta del livello 4 ----------
+async function scenaIntro(tk){
+  st.mode='intro';st.on=[0,0,0,0];st.beam=false;st.somma=null;st.frec=null;
+  st.liv=0;st.p=0;disegna();$('comandi').innerHTML=comandi();
+  var S=SP_TUT;
+  function ok(){return tk===st.tok&&st.mode==='intro'}
+  $('scena').style.display='';$('scena').innerHTML='<g id="ivplay" style="cursor:pointer"><circle cx="960" cy="560" r="190" fill="#FFD500" opacity=".85"/><circle cx="960" cy="560" r="150" fill="#E8222B" stroke="#14142B" stroke-width="12"/><path d="M905 470L1050 560L905 650Z" fill="#fff" stroke="#14142B" stroke-width="10" stroke-linejoin="round"/></g>';
+  await new Promise(function(r){document.getElementById('ivplay').onclick=r});$('scena').style.display='none';$('scena').innerHTML='';if(!ok())return;
+  await dica(S[0],tk);if(!ok())return;
+  setBolla(S[1]);for(var ti=0;ti<2&&ok();ti++){st.on=[0,0,0,ti%2?0:1];st.frec=null;disegna();sfx('click',.45);await sleep(700)}
+  await guidaFine;if(!ok())return;await sleep(250);
+  st.on=[0,0,0,0];disegna();setBolla(S[2]);await sleep(1300);st.on=[0,0,0,1];disegna();sfx('lampada',.4);await guidaFine;await sleep(250);if(!ok())return;
+  st.on=[0,1,0,1];disegna();await dica(S[3],tk);if(!ok())return;
+  st.on=[0,0,0,0];setBolla(S[4]);var ysl=lampeY();for(var tj=0;tj<4&&ok();tj++){st.frec=frecciaG(560,ysl[tj],'left');disegna();await sleep(700)}
+  await guidaFine;st.frec=null;disegna();if(!ok())return;await sleep(250);
+  st.p=0;LIV[0].lista.unshift(2);st.frec=frecciaG(1450,385,'left');disegna();await dica(S[5],tk);if(!ok())return;st.frec=null;disegna();
+  await dica(S[6],tk);if(!ok())return;
+  st.on=[0,0,1,0];st.beam=true;st.somma={t:"2 = 2",ok:true};disegna();sfx('lampada',.5);await dica(S[7],tk);if(!ok())return;
+  LIV[0].lista[0]=6;st.on=[0,0,0,0];st.beam=false;st.somma=null;disegna();await dica(S[8],tk);if(!ok())return;
+  setBolla(S[9]);await sleep(500);st.on=[0,1,0,0];disegna();sfx('click',.45);await sleep(700);st.on=[0,1,1,0];disegna();sfx('click',.45);
+  await guidaFine;await sleep(250);if(!ok())return;
+  st.beam=true;st.somma={t:"4 + 2 = 6",ok:true};disegna();sfx('lampada',.5);await dica(S[10],tk);if(!ok())return;
+  LIV[0].lista.shift();try{localStorage.setItem('luci-intro','1')}catch(e){}
+  st.mode='pronto';st.on=[0,0,0,0];st.beam=false;st.somma=null;
+  st.liv=0;st.p=0;await nuovoProblema();
+  st.tutVia=true;setBolla(S[11]);st.frec=frecciaG(560,lampeY()[2],'left')+frecciaG(560,lampeY()[3],'left');disegna();}
+async function scenaL3(tk){
+  var D=DEMO3;st.mode='scena';st.p=0;st.on=[0,0,0,0];st.dig=[0,0,0,0];st.beam=false;st.somma=null;st.frec=null;
+  LIV[2].lista.unshift(5);disegna();$('comandi').innerHTML=comandi();
+  function ok(){return tk===st.tok}
+  await dica(D[0],tk);if(!ok())return;
+  var yl=lampeY();st.frec=frecciaG(560,yl[1],'left')+frecciaG(560,yl[3],'left');disegna();await dica(D[1],tk);if(!ok())return;st.frec=null;
+  st.dig=[0,1,0,0];disegna();sfx('click',.45);await sleep(500);st.dig=[0,1,0,1];disegna();sfx('click',.45);await dica(D[2],tk);if(!ok())return;
+  await dica(D[3],tk);if(!ok())return;
+  st.on=[0,1,0,1];st.beam=true;st.somma={t:"4 + 1 = 5",ok:true};disegna();sfx('lampada',.5);await sleep(1500);
+  LIV[2].lista.shift();st.on=[0,0,0,0];st.dig=[0,0,0,0];st.beam=false;st.somma=null;disegna();
+  await dica(D[4],tk);if(!ok())return;
+  try{localStorage.setItem('luci-d3','1')}catch(e){}}
+async function scenaL4(tk){
+  var D=SC4;st.q4=true;st.mode='scena';st.liv=0;st.p=0;st.on=[0,0,0,0];st.beam=false;st.somma=null;st.frec=null;disegna();$('comandi').innerHTML=comandi();
+  function ok(){return tk===st.tok}
+  await dica(D[0],tk);if(!ok())return;
+  st.on=[0,0,0,1];disegna();await dica(D[1],tk);if(!ok())return;
+  st.on=[1,1,1,1];st.somma={t:"8 + 4 + 2 + 1 = 15",ok:true};disegna();await dica(D[2],tk);if(!ok())return;
+  st.somma=null;st.liv=3;st.on=[0,1,1,1,1];entraLampe=true;disegna();sfx('lampada',.5);await dica(D[3],tk);if(!ok())return;
+  st.on=[1,1,1,1,1];st.beam=true;st.somma={t:"16 + 8 + 4 + 2 + 1 = 31",ok:true};disegna();await dica(D[4],tk);if(!ok())return;
+  st.q4=false;try{localStorage.setItem('luci-d4','1')}catch(e){}}
+async function caricaLivello(n){
+  var tk=++st.tok;st.q4=false;st.liv=n;st.p=0;st.beam=false;st.somma=null;st.frec=null;
+  var v3=false,v4=false;try{v3=!!localStorage.getItem('luci-d3');v4=!!localStorage.getItem('luci-d4')}catch(e){}
+  if(n===2&&!v3){await scenaL3(tk);if(tk!==st.tok)return;st.liv=2}
+  if(n===3&&!v4){await scenaL4(tk);if(tk!==st.tok)return}
+  st.liv=n;st.p=0;await nuovoProblema()}
+function stop(){ // STOP: ferma tutto e torna al punto di prima
+  st.tok++;fermaVoce();$('scena').style.display='none';$('scena').innerHTML='';st.vai=null;
+  var n=st.liv;if(st.mode==='intro'){try{localStorage.setItem('luci-intro','1')}catch(e){}n=0}
+  st.mode='pronto';st.p=0;caricaLivello(n)}
+// luce del bottone: leggera subito, forte dopo 20 secondi senza clic (solo pagina visibile)
+setInterval(function(){if(document.hidden)return;var v=$('via');if(!v)return;var c=v.getAttribute('class');if(c==='spento'||c==='fermo'||!c)return;st.tImpr++;if(st.tImpr>=20&&c!=='forte')v.setAttribute('class','forte');
+  if(cfg().tipo==='leggi'&&st.mode==='gioca'&&!st.tutte){st.tImpr++;}},1000);
+setInterval(function(){if(document.hidden||cfg().tipo!=='leggi'||st.mode!=='gioca')return;st.tAiuto=(st.tAiuto||0)+1;if(st.tAiuto>=15&&!st.tutte){st.tutte=true;disegna()}},1000);
+window.__sfondo=function(){return Promise.all([0,1,2].map(function(n){return new Promise(function(ok){
+  var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=1280;c.height=720;c.getContext('2d').drawImage(im,0,0,1280,720);ok(c.toDataURL('image/png'))};
+  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1280" height="720">'+sfondo(n)+'</svg>')})}))};
+// ---------- distrazioni: personaggi buffi del faro, spenti (confondono i bambini) ----------
+var VOCE={};/*VOCE*/VOCE={"Benvenuto al faro! Le luci guidano le barche di notte.": "e-91f4ddb4c3.mp3", "Ogni lampada può essere spenta o accesa.": "e-f63c36aa62.mp3", "Spenta è zero. Accesa è uno.": "e-3339d362d0.mp3", "Con zero e uno si scrivono i numeri.": "e-4c488ff8e9.mp3", "Ogni lampada vale un numero: otto, quattro, due, uno.": "e-6bc183b87c.mp3", "La bandiera dice il numero. Le lampade lo devono fare.": "e-d8b9589262.mp3", "La barca aspetta la zona due.": "e-84fd039b1c.mp3", "Accendo la lampada due: fa due. La luce arriva alla barca!": "e-122119af9a.mp3", "Ora la zona sei.": "e-fabb0399a3.mp3", "Accendo quattro e due.": "e-221804ae22.mp3", "Quattro più due fa sei. Le lampade accese si sommano.": "e-868af5d158.mp3", "Tocca a te. Accendi le lampade per la zona tre.": "e-ef583be177.mp3", "Ogni lampada accesa vale un numero. Sommale e trovi la zona.": "e-0b2492dad7.mp3", "Somma i numeri delle lampade accese.": "e-d535c9ed3c.mp3", "Per scrivere un numero accendi le lampade giuste.": "e-b9786be0c2.mp3", "Il computer usa zero e uno. Più lampade, più numeri.": "e-b9260ba40a.mp3", "Adesso al contrario. Ti dico il numero, tu scrivi il codice.": "e-d6a19f1bc6.mp3", "Per fare cinque servono quattro e uno.": "e-89a49fc2c2.mp3", "Sotto il quattro e sotto l'uno scrivo uno. Il resto è zero.": "e-8b6b96382e.mp3", "Il codice di cinque è zero uno zero uno.": "e-25f6f3a8c6.mp3", "Ora tocca a te.": "e-1ced51d210.mp3", "Il computer non conosce i numeri come noi.": "e-eb3e23dcf6.mp3", "Conosce solo due cose: luce spenta, zero. Luce accesa, uno.": "e-573ec2aaa4.mp3", "Ma i numeri crescono! Con quattro lampade arriviamo a quindici.": "e-c2d2087c44.mp3", "Aggiungo una quinta lampada: vale sedici.": "e-24ffa5bcaa.mp3", "Con cinque lampade il computer arriva a trentuno. Tocca a te!": "e-c916732271.mp3", "Tutte le lampade accese! Sai leggere il codice dei computer.": "e-d23d3bff91.mp3", "Hai sbagliato.": "g-a5c0976451.mp3", "Bravo! Hai fatto bene.": "g-bc5bfcee2f.mp3", "Poi premi VIA.": "g-61065013da.mp3", "Tocca la boa con il numero giusto.": "g-dd84f62033.mp3", "Accendi le lampade per la zona 3.": "g-32f1c96c36.mp3", "Per fare 3 servono 2 + 1.": "g-65897e3625.mp3", "Accendi le lampade per la zona 5.": "g-0e99475efe.mp3", "Per fare 5 servono 4 + 1.": "g-005eff3f79.mp3", "Accendi le lampade per la zona 6.": "g-525a19bace.mp3", "Per fare 6 servono 4 + 2.": "g-684da790d1.mp3", "Accendi le lampade per la zona 9.": "g-14b813eb2f.mp3", "Per fare 9 servono 8 + 1.": "g-73a8606320.mp3", "Accendi le lampade per la zona 10.": "g-a2193d0b07.mp3", "Per fare 10 servono 8 + 2.": "g-31276fb6af.mp3", "Accendi le lampade per la zona 7.": "g-3693a36909.mp3", "Per fare 7 servono 4 + 2 + 1.": "g-0a5ad1e287.mp3", "Accendi le lampade per la zona 12.": "g-89808aaeee.mp3", "Per fare 12 servono 8 + 4.": "g-f2d84047df.mp3", "Accendi le lampade per la zona 11.": "g-483048032d.mp3", "Per fare 11 servono 8 + 2 + 1.": "g-3507ad4b58.mp3", "Accendi le lampade per la zona 13.": "g-e616f2f303.mp3", "Per fare 13 servono 8 + 4 + 1.": "g-43666413ae.mp3", "Accendi le lampade per la zona 15.": "g-c2d2b53579.mp3", "Per fare 15 servono 8 + 4 + 2 + 1.": "g-d299f45d1a.mp3", "Le lampade accese valgono 2: fa 2.": "g-6fddc42f9d.mp3", "Le lampade accese valgono 4 + 1: fa 5.": "g-d4643abd15.mp3", "Le lampade accese valgono 8 + 1: fa 9.": "g-6b22135530.mp3", "Le lampade accese valgono 4 + 2: fa 6.": "g-b1fa3b11d7.mp3", "Le lampade accese valgono 8 + 4: fa 12.": "g-63302c10a7.mp3", "Le lampade accese valgono 8 + 2 + 1: fa 11.": "g-840445e5ee.mp3", "Le lampade accese valgono 4 + 2 + 1: fa 7.": "g-b829b7e1e9.mp3", "Le lampade accese valgono 8 + 4 + 2: fa 14.": "g-f9f1ef8092.mp3", "Le lampade accese valgono 8 + 4 + 1: fa 13.": "g-696b4bfb4b.mp3", "Le lampade accese valgono 8 + 4 + 2 + 1: fa 15.": "g-610b4af91e.mp3", "Scrivi il codice per la zona 3. Poi premi VIA.": "g-a33e81f08f.mp3", "Scrivi il codice per la zona 4. Poi premi VIA.": "g-0337535acd.mp3", "Per fare 4 serve solo il 4.": "g-78d30c6c9b.mp3", "Scrivi il codice per la zona 9. Poi premi VIA.": "g-84aff6ec40.mp3", "Scrivi il codice per la zona 6. Poi premi VIA.": "g-814ba433ca.mp3", "Scrivi il codice per la zona 10. Poi premi VIA.": "g-ea8ecaeefc.mp3", "Scrivi il codice per la zona 12. Poi premi VIA.": "g-65c30c7320.mp3", "Scrivi il codice per la zona 7. Poi premi VIA.": "g-c2c1f120ed.mp3", "Scrivi il codice per la zona 11. Poi premi VIA.": "g-6abbc32bdf.mp3", "Scrivi il codice per la zona 14. Poi premi VIA.": "g-42cccc8619.mp3", "Per fare 14 servono 8 + 4 + 2.": "g-60cd27c361.mp3", "Scrivi il codice per la zona 13. Poi premi VIA.": "g-10def5a344.mp3", "Accendi le lampade per la zona 16.": "g-b4a94a7a00.mp3", "Per fare 16 serve solo il 16.": "g-50caa27232.mp3", "Accendi le lampade per la zona 17.": "g-b23bfa3452.mp3", "Per fare 17 servono 16 + 1.": "g-5fd8a35c56.mp3", "Accendi le lampade per la zona 18.": "g-a61f7db4cc.mp3", "Per fare 18 servono 16 + 2.": "g-cce24c695d.mp3", "Accendi le lampade per la zona 20.": "g-3afdccd178.mp3", "Per fare 20 servono 16 + 4.": "g-afc1033c7d.mp3", "Accendi le lampade per la zona 24.": "g-adcb28a6e8.mp3", "Per fare 24 servono 16 + 8.": "g-ed6617c001.mp3", "Accendi le lampade per la zona 19.": "g-fb874ef4d1.mp3", "Per fare 19 servono 16 + 2 + 1.": "g-3a0ddb23e8.mp3", "Accendi le lampade per la zona 22.": "g-5516805ce3.mp3", "Per fare 22 servono 16 + 4 + 2.": "g-9a638211bb.mp3", "Accendi le lampade per la zona 25.": "g-8e65bab32f.mp3", "Per fare 25 servono 16 + 8 + 1.": "g-e495af8687.mp3", "Accendi le lampade per la zona 29.": "g-af41399bca.mp3", "Per fare 29 servono 16 + 8 + 4 + 1.": "g-25da070dd2.mp3", "Accendi le lampade per la zona 31.": "g-ab306b632d.mp3", "Per fare 31 servono 16 + 8 + 4 + 2 + 1.": "g-aa8010dd82.mp3"};/*FINEVOCE*/
+// ---------- avvio: il livello salvato; ?livello=N serve solo per provare ----------
+function avvio(){
+  $('fondo').innerHTML=sfondo(0);
+  var n=0,vista=false,finita=false;try{n=parseInt(localStorage.getItem('luci-liv')||'0',10)||0;vista=!!localStorage.getItem('luci-intro');finita=!!localStorage.getItem('luci-finita')}catch(e){}
+  var m=location.search.match(/livello=(\d+)/);if(m)n=Math.max(0,Math.min(3,parseInt(m[1],10)-1));
+  n=Math.max(0,Math.min(3,n));st.liv=n;
+  var tk=++st.tok;
+  if(n===0&&!m&&!vista){st.liv=0;scenaIntro(tk)}
+  else if(finita&&!m){st.liv=0;st.p=0;caricaLivello(0)}  // gioco finito: si riparte dal primo livello
+  else caricaLivello(n)}
+window.__luci={disegna:disegna,st:st,LIV:LIV,caricaLivello:caricaLivello,tocca:tocca,via:viaPremuto,scegli:scegli,avvio:avvio,bersaglio:bersaglio,nuovoProblema:nuovoProblema};
+avvio();
+</script>
+</body>
+</html>
