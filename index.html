@@ -352,7 +352,7 @@ window.PREMIAZIONE=function(b,base){
   var v=document.createElement('div');v.id='premio';
   v.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(17,17,17,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;font:900 4.4vh "Segoe UI Black","Segoe UI",sans-serif;color:#fff;text-align:center';
   v.innerHTML='<div style="font-size:5.5vh;paint-order:stroke;-webkit-text-stroke:.9vh #111">HAI VINTO IL BADGE!</div><div style="color:#FFD500;font-size:5vh;-webkit-text-stroke:.7vh #111;paint-order:stroke">'+b[1]+'</div><div style="width:min(620px,86vw);border:1vh solid #FFD500;border-radius:3vh;overflow:hidden;box-shadow:1.4vh 1.4vh 0 #E8222B;transform:rotate(-3deg)">'+b[2].replace('<svg ','<svg style="display:block;width:100%;height:auto" ')+'</div>';
-  v.onclick=function(){v.remove()};document.body.appendChild(v);return true};
+  try{fetch(base+'video/luci.mp4').catch(function(){})}catch(e){}v.onclick=function(){v.remove();try{window.EJ&&window.EJ.consegnaOra&&window.EJ.consegnaOra()}catch(e){}};document.body.appendChild(v);return true};
 // ---------- scene: tutorial del livello 1 (una volta sola), dimostrazione del livello 3, scenetta del livello 4 ----------
 async function scenaBinari(tk,ok){
   var g=$('scena');g.style.display='';
