@@ -406,7 +406,7 @@ async function scenaIntro(tk){
   LIV[0].lista.shift();try{localStorage.setItem('luci-intro','1')}catch(e){}
   st.mode='pronto';st.on=[0,0,0,0];st.beam=false;st.somma=null;
   st.liv=0;st.p=0;await nuovoProblema();
-  st.tutVia=true;setBolla(S[8]);st.frec=frecciaG(560,lampeY()[2],'left')+frecciaG(560,lampeY()[3],'left');disegna();}
+  st.tutVia=true;st.frec=frecciaG(560,lampeY()[2],'left')+frecciaG(560,lampeY()[3],'left');disegna();}
 async function scenaL3(tk){
   var D=DEMO3;st.mode='scena';st.p=0;st.on=[0,0,0,0];st.dig=[0,0,0,0];st.beam=false;st.somma=null;st.frec=null;
   LIV[2].lista.unshift(5);disegna();$('comandi').innerHTML=comandi();
