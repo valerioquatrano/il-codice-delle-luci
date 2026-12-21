@@ -63,7 +63,7 @@ function $(i){return document.getElementById(i)}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 var NUM=["zero","uno","due","tre","quattro","cinque","sei","sette","otto","nove","dieci","undici","dodici","tredici","quattordici","quindici","sedici","diciassette","diciotto","diciannove","venti","ventuno","ventidue","ventitré","ventiquattro","venticinque","ventisei","ventisette","ventotto","ventinove","trenta","trentuno"];
 var P4=[8,4,2,1],P5=[16,8,4,2,1];
-var L1=[3,5,6,9,10,7,12,11,13,15],L2=[2,5,9,6,12,11,7,14,13,15],L3=[3,4,9,6,10,12,7,11,14,13],L4=[16,17,18,20,24,19,22,25,29,31];
+var L1=[3,5,9,12],L2=[2,9,6,13],L3=[4,10,7,14],L4=[17,20,25],QN=[4,4,4,3];
 var LIV=[
  {pesi:P4,lista:L1,tipo:'accendi',nome:"Il codice di una zona"},
  {pesi:P4,lista:L2,tipo:'leggi',nome:"Dal binario al numero"},
@@ -91,7 +91,8 @@ var SP_TUT=[
  E("Ora la zona sei."),
  E("Accendo quattro e due."),
  E("Quattro più due fa sei. Le lampade accese si sommano."),
- E("Tocca a te. Accendi le lampade per la zona tre.")
+ E("Tocca a te. Accendi le lampade per la zona tre."),
+ E("Il computer legge zero uno uno zero.")
 ];
 var BIN=[
  E("I computer usano i numeri binari."),
@@ -113,6 +114,7 @@ var SP_BRAVO="Bravo! Hai fatto bene.";
 var SP_VIA="Poi premi VIA.";
 var SP_SCEGLI="Tocca la boa con il numero giusto.";
 function spServono(n){var pp=partiDi(n,cfg().pesi);return pp.length<2?"Per fare "+n+" serve solo il "+pp[0]+".":"Per fare "+n+" servono "+pp.join(' + ')+"."}
+function spBinario(n){return "Il computer legge "+bitsDi(n,cfg().pesi).map(function(b){return b?'uno':'zero'}).join(' ')+"."}
 function spLampade(n){var pp=partiDi(n,cfg().pesi);return "Le lampade accese valgono "+pp.join(' + ')+": fa "+n+"."}
 function spConsegna(n){return cfg().tipo==='scrivi'?"Scrivi il codice per la zona "+n+". Poi premi VIA.":"Accendi le lampade per la zona "+n+"."}
 var LEZ=[
@@ -141,7 +143,7 @@ window.__frasi=function(){var o=[],v={};function a(t,s){if(!v[t]){v[t]=1;o.push(
  a(SP_SBAGLIATO,'g');a(SP_BRAVO,'g');a(SP_VIA,'g');a(SP_SCEGLI,'g');
  var sv=st.liv;
  for(var l=0;l<4;l++){st.liv=l;LIV[l].lista.forEach(function(n){var t=LIV[l].tipo;
-   if(t==='leggi'){a(spLampade(n),'g')}else{a(spConsegna(n),'g');a(spServono(n),'g')}})}
+   if(t==='leggi'){a(spLampade(n),'g')}else{a(spConsegna(n),'g');a(spServono(n),'g');a(spBinario(n),'g')}})}
  st.liv=sv;return o};
 window.__spTutti=function(){return window.__frasi().map(function(x){return x[1]})};
 // ---------- disegno ----------
@@ -204,7 +206,7 @@ function raggio(){
 function sommaScritta(){
   if(!st.somma)return '';
   var c=st.somma.ok?"#2BB24C":"#E8222B";
-  return RS(640,470,560,92,"#fff",22,7,8)+T(910,540,st.somma.t,st.somma.t.length>16?38:48,c,"middle")+(st.somma.ok?'':'<path d="M1090,478 L1170,550 M1170,478 L1090,550" stroke="#E8222B" stroke-width="14" stroke-linecap="round"/>')}
+  return RS(640,470,560,92,"#fff",22,7,8)+T(910,540,st.somma.t,st.somma.t.length>16?38:48,c,"middle")+(st.somma.b?RS(640,590,560,92,"#fff",22,7,8)+T(910,658,"Computer: "+st.somma.b,44,"#1E74D6","middle"):'')+(st.somma.ok?'':'<path d="M1090,478 L1170,550 M1170,478 L1090,550" stroke="#E8222B" stroke-width="14" stroke-linecap="round"/>')}
 function viaBtn(){
   return '<g id="via" class="'+(st.viaCl||'spento')+'">'+
     '<g class="alone"><rect x="1426" y="926" width="448" height="128" rx="40" fill="#FFD500" stroke="#FFD500" stroke-width="22"/></g>'+
@@ -217,9 +219,9 @@ function comandi(){
   return s}
 function aggiornaTappe(){
   var s='';
-  for(var i=0;i<10;i++){var f=i<st.p?"#2BB24C":(i===st.p?"#FFD500":"#fff");s+=R(1000+i*52,26,44,44,f,9,i===st.p?9:5)}
+  for(var i=0;i<QN[st.liv];i++){var f=i<st.p?"#2BB24C":(i===st.p?"#FFD500":"#fff");s+=R(1000+i*52,26,44,44,f,9,i===st.p?9:5)}
   for(var l=0;l<4;l++){var f2=l<st.liv?"#2BB24C":(l===st.liv?"#FFD500":"#fff");s+=R(420+l*64,26,54,54,f2,10,l===st.liv?9:5)+T(447+l*64,68,l+1,34,l<st.liv?"#fff":K,"middle",l<st.liv?6:0)}
-  s+=T(1620,66,(Math.min(st.p+1,10))+" / 10",38,"#fff","start",8);
+  s+=T(1620,66,(Math.min(st.p+1,QN[st.liv]))+" / "+QN[st.liv],38,"#fff","start",8);
   $('tappe').innerHTML=s}
 var hadBeam=null,entraLampe=false;
 function disegna(){
@@ -297,8 +299,8 @@ async function viaPremuto(){
   if(c.tipo==='scrivi'){st.on=st.dig.slice();}
   var t=partiDi(v,c.pesi).join(' + ');t=(t||'0')+' = '+v;
   if(v===n){
-    st.beam=true;st.festa=true;st.somma={t:t,ok:true};disegna();sfx('lampada',.5);sfx('mega',.45);await sleep(350);if(tk!==st.tok)return;
-    await dettoBravo(tk);if(tk!==st.tok)return;
+    st.beam=true;st.festa=true;st.somma={t:t,ok:true,b:bitsDi(n,c.pesi).join(' ')};disegna();sfx('lampada',.5);sfx('mega',.45);await sleep(350);if(tk!==st.tok)return;
+    await dica(spBinario(n),tk);if(tk!==st.tok)return;
     await avanti(tk);
   }else{
     st.errs++;await dettoSbagliato(tk);if(tk!==st.tok)return;
@@ -322,7 +324,7 @@ async function scegli(i){
   st.mode='gioca';disegna();setBolla(SP_SCEGLI)}
 async function avanti(tk){
   st.p++;st.mode='pronto';
-  if(st.p>=10){await fineLivello(tk);return}
+  if(st.p>=QN[st.liv]){await fineLivello(tk);return}
   await nuovoProblema()}
 async function fineLivello(tk){
   var l=st.liv;st.mode='lezione';st.beam=false;st.somma=null;
@@ -341,7 +343,7 @@ function vaiBtn(testo){return '<g id="vai" style="cursor:pointer"><rect x="1000"
 document.addEventListener('click',function(e){var v=e.target&&e.target.closest&&e.target.closest('#vai');if(v&&st.vai){var f=st.vai;st.vai=null;f()}});
 function premioFinale(){try{localStorage.setItem('luci-finita','1')}catch(e){}}
 async function finale(tk){
-  st.mode='finito';st.p=10;aggiornaTappe();st.on=cfg().pesi.map(function(){return 1});st.beam=true;st.somma=null;st.frec=null;disegna();
+  st.mode='finito';st.p=QN[st.liv];aggiornaTappe();st.on=cfg().pesi.map(function(){return 1});st.beam=true;st.somma=null;st.frec=null;disegna();
   var g=$('scena');g.style.display='';
   g.innerHTML='<rect x="-100" y="-100" width="2120" height="1280" fill="#0B1D4A" opacity=".9"/>'+RS(360,320,1200,360,"#fff",40,10,14)+T(960,470,"TUTTE LE LAMPADE",96,"#E8222B","middle")+T(960,590,"ACCESE!",110,"#FFD500","middle",14);
   sfx('fine',.6);await dica(FINEFR[0],tk);if(tk!==st.tok)return;
@@ -402,7 +404,7 @@ async function scenaIntro(tk){
   LIV[0].lista[0]=6;st.on=[0,0,0,0];st.beam=false;st.somma=null;disegna();await dica(S[5],tk);if(!ok())return;
   setBolla(S[6]);await sleep(500);st.on=[0,1,0,0];disegna();sfx('click',.45);await sleep(700);st.on=[0,1,1,0];disegna();sfx('click',.45);
   await guidaFine;await sleep(250);if(!ok())return;
-  st.beam=true;st.somma={t:"4 + 2 = 6",ok:true};disegna();sfx('lampada',.5);await dica(S[7],tk);if(!ok())return;
+  st.beam=true;st.somma={t:"4 + 2 = 6",ok:true,b:"0 1 1 0"};disegna();sfx('lampada',.5);await dica(S[7],tk);if(!ok())return;await dica(S[9],tk);if(!ok())return;
   LIV[0].lista.shift();try{localStorage.setItem('luci-intro','1')}catch(e){}
   st.mode='pronto';st.on=[0,0,0,0];st.beam=false;st.somma=null;
   st.liv=0;st.p=0;await nuovoProblema();
@@ -446,7 +448,7 @@ window.__sfondo=function(){return Promise.all([0,1,2].map(function(n){return new
   var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=1280;c.height=720;c.getContext('2d').drawImage(im,0,0,1280,720);ok(c.toDataURL('image/png'))};
   im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1280" height="720">'+sfondo(n)+'</svg>')})}))};
 // ---------- distrazioni: personaggi buffi del faro, spenti (confondono i bambini) ----------
-var VOCE={};/*VOCE*/VOCE={"Benvenuto al faro! Le luci guidano le barche di notte.": "e-91f4ddb4c3.mp3", "Nel faro ogni lampada accesa vale: otto, quattro, due, uno.": "e-d1b5811ae9.mp3", "La bandiera dice il numero. Le lampade lo devono fare.": "e-d8b9589262.mp3", "La barca aspetta la zona due.": "e-84fd039b1c.mp3", "Accendo la lampada due. La luce arriva alla barca!": "e-524205151c.mp3", "Ora la zona sei.": "e-fabb0399a3.mp3", "Accendo quattro e due.": "e-221804ae22.mp3", "Quattro più due fa sei. Le lampade accese si sommano.": "e-868af5d158.mp3", "Tocca a te. Accendi le lampade per la zona tre.": "e-ef583be177.mp3", "I computer usano i numeri binari.": "e-6974d8bc09.mp3", "Dentro hanno tanti interruttori.": "e-fde79119cd.mp3", "Un interruttore spento si scrive zero.": "e-6478130e0d.mp3", "Un interruttore acceso si scrive uno.": "e-2b6dea5ca5.mp3", "Il computer sa solo zero e uno.": "e-4f77be6db5.mp3", "Con tanti interruttori fa tanti numeri.": "e-6dd2cedaae.mp3", "Il primo posto, a destra, vale uno.": "e-2945e876da.mp3", "Ogni posto a sinistra vale il doppio.": "e-a7ebc51d29.mp3", "Si sommano i posti accesi.": "e-20f487133b.mp3", "Zero, uno, zero, uno: quattro più uno fa cinque.": "e-e2c696dadd.mp3", "Uno, zero, zero, uno: otto più uno fa nove.": "e-15032100d3.mp3", "Nel faro le lampade sono gli interruttori.": "e-b57c097b33.mp3", "Adesso guarda il faro.": "e-9aaa4c1465.mp3", "Ogni lampada accesa vale un numero. Sommale e trovi la zona.": "e-0b2492dad7.mp3", "Somma i numeri delle lampade accese.": "e-d535c9ed3c.mp3", "Per scrivere un numero accendi le lampade giuste.": "e-b9786be0c2.mp3", "Il computer usa zero e uno. Più lampade, più numeri.": "e-b9260ba40a.mp3", "Adesso al contrario. Ti dico il numero, tu scrivi il codice.": "e-d6a19f1bc6.mp3", "Per fare cinque servono quattro e uno.": "e-89a49fc2c2.mp3", "Sotto il quattro e sotto l'uno scrivo uno. Il resto è zero.": "e-8b6b96382e.mp3", "Il codice di cinque è zero uno zero uno.": "e-25f6f3a8c6.mp3", "Ora tocca a te.": "e-1ced51d210.mp3", "Il computer non conosce i numeri come noi.": "e-eb3e23dcf6.mp3", "Conosce solo due cose: luce spenta, zero. Luce accesa, uno.": "e-573ec2aaa4.mp3", "Ma i numeri crescono! Con quattro lampade arriviamo a quindici.": "e-c2d2087c44.mp3", "Aggiungo una quinta lampada: vale sedici.": "e-24ffa5bcaa.mp3", "Con cinque lampade il computer arriva a trentuno. Tocca a te!": "e-c916732271.mp3", "Tutte le lampade accese! Sai leggere il codice dei computer.": "e-d23d3bff91.mp3", "Hai sbagliato.": "g-a5c0976451.mp3", "Bravo! Hai fatto bene.": "g-bc5bfcee2f.mp3", "Poi premi VIA.": "g-61065013da.mp3", "Tocca la boa con il numero giusto.": "g-dd84f62033.mp3", "Accendi le lampade per la zona 3.": "g-32f1c96c36.mp3", "Per fare 3 servono 2 + 1.": "g-65897e3625.mp3", "Accendi le lampade per la zona 5.": "g-0e99475efe.mp3", "Per fare 5 servono 4 + 1.": "g-005eff3f79.mp3", "Accendi le lampade per la zona 6.": "g-525a19bace.mp3", "Per fare 6 servono 4 + 2.": "g-684da790d1.mp3", "Accendi le lampade per la zona 9.": "g-14b813eb2f.mp3", "Per fare 9 servono 8 + 1.": "g-73a8606320.mp3", "Accendi le lampade per la zona 10.": "g-a2193d0b07.mp3", "Per fare 10 servono 8 + 2.": "g-31276fb6af.mp3", "Accendi le lampade per la zona 7.": "g-3693a36909.mp3", "Per fare 7 servono 4 + 2 + 1.": "g-0a5ad1e287.mp3", "Accendi le lampade per la zona 12.": "g-89808aaeee.mp3", "Per fare 12 servono 8 + 4.": "g-f2d84047df.mp3", "Accendi le lampade per la zona 11.": "g-483048032d.mp3", "Per fare 11 servono 8 + 2 + 1.": "g-3507ad4b58.mp3", "Accendi le lampade per la zona 13.": "g-e616f2f303.mp3", "Per fare 13 servono 8 + 4 + 1.": "g-43666413ae.mp3", "Accendi le lampade per la zona 15.": "g-c2d2b53579.mp3", "Per fare 15 servono 8 + 4 + 2 + 1.": "g-d299f45d1a.mp3", "Le lampade accese valgono 2: fa 2.": "g-6fddc42f9d.mp3", "Le lampade accese valgono 4 + 1: fa 5.": "g-d4643abd15.mp3", "Le lampade accese valgono 8 + 1: fa 9.": "g-6b22135530.mp3", "Le lampade accese valgono 4 + 2: fa 6.": "g-b1fa3b11d7.mp3", "Le lampade accese valgono 8 + 4: fa 12.": "g-63302c10a7.mp3", "Le lampade accese valgono 8 + 2 + 1: fa 11.": "g-840445e5ee.mp3", "Le lampade accese valgono 4 + 2 + 1: fa 7.": "g-b829b7e1e9.mp3", "Le lampade accese valgono 8 + 4 + 2: fa 14.": "g-f9f1ef8092.mp3", "Le lampade accese valgono 8 + 4 + 1: fa 13.": "g-696b4bfb4b.mp3", "Le lampade accese valgono 8 + 4 + 2 + 1: fa 15.": "g-610b4af91e.mp3", "Scrivi il codice per la zona 3. Poi premi VIA.": "g-a33e81f08f.mp3", "Scrivi il codice per la zona 4. Poi premi VIA.": "g-0337535acd.mp3", "Per fare 4 serve solo il 4.": "g-78d30c6c9b.mp3", "Scrivi il codice per la zona 9. Poi premi VIA.": "g-84aff6ec40.mp3", "Scrivi il codice per la zona 6. Poi premi VIA.": "g-814ba433ca.mp3", "Scrivi il codice per la zona 10. Poi premi VIA.": "g-ea8ecaeefc.mp3", "Scrivi il codice per la zona 12. Poi premi VIA.": "g-65c30c7320.mp3", "Scrivi il codice per la zona 7. Poi premi VIA.": "g-c2c1f120ed.mp3", "Scrivi il codice per la zona 11. Poi premi VIA.": "g-6abbc32bdf.mp3", "Scrivi il codice per la zona 14. Poi premi VIA.": "g-42cccc8619.mp3", "Per fare 14 servono 8 + 4 + 2.": "g-60cd27c361.mp3", "Scrivi il codice per la zona 13. Poi premi VIA.": "g-10def5a344.mp3", "Accendi le lampade per la zona 16.": "g-b4a94a7a00.mp3", "Per fare 16 serve solo il 16.": "g-50caa27232.mp3", "Accendi le lampade per la zona 17.": "g-b23bfa3452.mp3", "Per fare 17 servono 16 + 1.": "g-5fd8a35c56.mp3", "Accendi le lampade per la zona 18.": "g-a61f7db4cc.mp3", "Per fare 18 servono 16 + 2.": "g-cce24c695d.mp3", "Accendi le lampade per la zona 20.": "g-3afdccd178.mp3", "Per fare 20 servono 16 + 4.": "g-afc1033c7d.mp3", "Accendi le lampade per la zona 24.": "g-adcb28a6e8.mp3", "Per fare 24 servono 16 + 8.": "g-ed6617c001.mp3", "Accendi le lampade per la zona 19.": "g-fb874ef4d1.mp3", "Per fare 19 servono 16 + 2 + 1.": "g-3a0ddb23e8.mp3", "Accendi le lampade per la zona 22.": "g-5516805ce3.mp3", "Per fare 22 servono 16 + 4 + 2.": "g-9a638211bb.mp3", "Accendi le lampade per la zona 25.": "g-8e65bab32f.mp3", "Per fare 25 servono 16 + 8 + 1.": "g-e495af8687.mp3", "Accendi le lampade per la zona 29.": "g-af41399bca.mp3", "Per fare 29 servono 16 + 8 + 4 + 1.": "g-25da070dd2.mp3", "Accendi le lampade per la zona 31.": "g-ab306b632d.mp3", "Per fare 31 servono 16 + 8 + 4 + 2 + 1.": "g-aa8010dd82.mp3"};/*FINEVOCE*/
+var VOCE={};/*VOCE*/VOCE={"Benvenuto al faro! Le luci guidano le barche di notte.": "e-91f4ddb4c3.mp3", "Nel faro ogni lampada accesa vale: otto, quattro, due, uno.": "e-d1b5811ae9.mp3", "La bandiera dice il numero. Le lampade lo devono fare.": "e-d8b9589262.mp3", "La barca aspetta la zona due.": "e-84fd039b1c.mp3", "Accendo la lampada due. La luce arriva alla barca!": "e-524205151c.mp3", "Ora la zona sei.": "e-fabb0399a3.mp3", "Accendo quattro e due.": "e-221804ae22.mp3", "Quattro più due fa sei. Le lampade accese si sommano.": "e-868af5d158.mp3", "Tocca a te. Accendi le lampade per la zona tre.": "e-ef583be177.mp3", "Il computer legge zero uno uno zero.": "e-9cd0881b9e.mp3", "I computer usano i numeri binari.": "e-6974d8bc09.mp3", "Dentro hanno tanti interruttori.": "e-fde79119cd.mp3", "Un interruttore spento si scrive zero.": "e-6478130e0d.mp3", "Un interruttore acceso si scrive uno.": "e-2b6dea5ca5.mp3", "Il computer sa solo zero e uno.": "e-4f77be6db5.mp3", "Con tanti interruttori fa tanti numeri.": "e-6dd2cedaae.mp3", "Il primo posto, a destra, vale uno.": "e-2945e876da.mp3", "Ogni posto a sinistra vale il doppio.": "e-a7ebc51d29.mp3", "Si sommano i posti accesi.": "e-20f487133b.mp3", "Zero, uno, zero, uno: quattro più uno fa cinque.": "e-e2c696dadd.mp3", "Uno, zero, zero, uno: otto più uno fa nove.": "e-15032100d3.mp3", "Nel faro le lampade sono gli interruttori.": "e-b57c097b33.mp3", "Adesso guarda il faro.": "e-9aaa4c1465.mp3", "Ogni lampada accesa vale un numero. Sommale e trovi la zona.": "e-0b2492dad7.mp3", "Somma i numeri delle lampade accese.": "e-d535c9ed3c.mp3", "Per scrivere un numero accendi le lampade giuste.": "e-b9786be0c2.mp3", "Il computer usa zero e uno. Più lampade, più numeri.": "e-b9260ba40a.mp3", "Adesso al contrario. Ti dico il numero, tu scrivi il codice.": "e-d6a19f1bc6.mp3", "Per fare cinque servono quattro e uno.": "e-89a49fc2c2.mp3", "Sotto il quattro e sotto l'uno scrivo uno. Il resto è zero.": "e-8b6b96382e.mp3", "Il codice di cinque è zero uno zero uno.": "e-25f6f3a8c6.mp3", "Ora tocca a te.": "e-1ced51d210.mp3", "Il computer non conosce i numeri come noi.": "e-eb3e23dcf6.mp3", "Conosce solo due cose: luce spenta, zero. Luce accesa, uno.": "e-573ec2aaa4.mp3", "Ma i numeri crescono! Con quattro lampade arriviamo a quindici.": "e-c2d2087c44.mp3", "Aggiungo una quinta lampada: vale sedici.": "e-24ffa5bcaa.mp3", "Con cinque lampade il computer arriva a trentuno. Tocca a te!": "e-c916732271.mp3", "Tutte le lampade accese! Sai leggere il codice dei computer.": "e-d23d3bff91.mp3", "Hai sbagliato.": "g-a5c0976451.mp3", "Bravo! Hai fatto bene.": "g-bc5bfcee2f.mp3", "Poi premi VIA.": "g-61065013da.mp3", "Tocca la boa con il numero giusto.": "g-dd84f62033.mp3", "Accendi le lampade per la zona 3.": "g-32f1c96c36.mp3", "Per fare 3 servono 2 + 1.": "g-65897e3625.mp3", "Il computer legge zero zero uno uno.": "g-358501994a.mp3", "Accendi le lampade per la zona 5.": "g-0e99475efe.mp3", "Per fare 5 servono 4 + 1.": "g-005eff3f79.mp3", "Il computer legge zero uno zero uno.": "g-81ddfce644.mp3", "Accendi le lampade per la zona 9.": "g-14b813eb2f.mp3", "Per fare 9 servono 8 + 1.": "g-73a8606320.mp3", "Il computer legge uno zero zero uno.": "g-dcd8fc33e2.mp3", "Accendi le lampade per la zona 12.": "g-89808aaeee.mp3", "Per fare 12 servono 8 + 4.": "g-f2d84047df.mp3", "Il computer legge uno uno zero zero.": "g-ab31f48917.mp3", "Le lampade accese valgono 2: fa 2.": "g-6fddc42f9d.mp3", "Le lampade accese valgono 8 + 1: fa 9.": "g-6b22135530.mp3", "Le lampade accese valgono 4 + 2: fa 6.": "g-b1fa3b11d7.mp3", "Le lampade accese valgono 8 + 4 + 1: fa 13.": "g-696b4bfb4b.mp3", "Scrivi il codice per la zona 4. Poi premi VIA.": "g-0337535acd.mp3", "Per fare 4 serve solo il 4.": "g-78d30c6c9b.mp3", "Il computer legge zero uno zero zero.": "g-cdb46fd666.mp3", "Scrivi il codice per la zona 10. Poi premi VIA.": "g-ea8ecaeefc.mp3", "Per fare 10 servono 8 + 2.": "g-31276fb6af.mp3", "Il computer legge uno zero uno zero.": "g-ace84f379f.mp3", "Scrivi il codice per la zona 7. Poi premi VIA.": "g-c2c1f120ed.mp3", "Per fare 7 servono 4 + 2 + 1.": "g-0a5ad1e287.mp3", "Il computer legge zero uno uno uno.": "g-bc12e2bd78.mp3", "Scrivi il codice per la zona 14. Poi premi VIA.": "g-42cccc8619.mp3", "Per fare 14 servono 8 + 4 + 2.": "g-60cd27c361.mp3", "Il computer legge uno uno uno zero.": "g-c6337ce2fc.mp3", "Accendi le lampade per la zona 17.": "g-b23bfa3452.mp3", "Per fare 17 servono 16 + 1.": "g-5fd8a35c56.mp3", "Il computer legge uno zero zero zero uno.": "g-772c22745b.mp3", "Accendi le lampade per la zona 20.": "g-3afdccd178.mp3", "Per fare 20 servono 16 + 4.": "g-afc1033c7d.mp3", "Il computer legge uno zero uno zero zero.": "g-c6d36638b9.mp3", "Accendi le lampade per la zona 25.": "g-8e65bab32f.mp3", "Per fare 25 servono 16 + 8 + 1.": "g-e495af8687.mp3", "Il computer legge uno uno zero zero uno.": "g-a96a85e39c.mp3"};/*FINEVOCE*/
 /*VIGNETTE*/window.__vignette=function(scan){ // per il controllore delle vignette: ogni frase detta, ogni somma, le schede della spiegazione e di fine livello
   var e=[];function ok(f){try{f()}catch(x){}}
   window.__spTutti().forEach(function(t){ok(function(){setBolla(t);e=e.concat(scan('fumetto'))})});
